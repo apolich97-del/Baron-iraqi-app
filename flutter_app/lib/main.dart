@@ -89,11 +89,48 @@ class _BaronHomeShellState extends State<BaronHomeShell> {
     return created;
   }
 
-  void _updateStatus(String id, AppointmentStatus status) {
+  void _addWalkIn({
+    required String clientName,
+    required String clientPhone,
+    required String barberId,
+    required String serviceId,
+    required String dateKey,
+    required String timeSlot,
+  }) {
+    final srv = _services.firstWhere((s) => s.id == serviceId);
+    final code = 'BRN-${1000 + Random().nextInt(9000)}';
+    final created = Appointment(
+      id: 'apt-${DateTime.now().millisecondsSinceEpoch}',
+      bookingCode: code,
+      clientName: clientName,
+      clientPhone: clientPhone,
+      barberId: barberId,
+      serviceIds: [srv.id],
+      dateKey: dateKey,
+      timeSlot: timeSlot,
+      totalDurationMinutes: srv.durationMinutes,
+      totalPriceYer: srv.priceYer,
+      status: AppointmentStatus.confirmed,
+      isWalkIn: true,
+    );
+    setState(() {
+      _appointments.insert(0, created);
+    });
+  }
+
+  void _updateStatus(String id, AppointmentStatus status,
+      [PaymentMethod? method]) {
     setState(() {
       final apt = _appointments.firstWhere((a) => a.id == id);
       apt.status = status;
+      if (method != null) {
+        apt.paymentMethod = method;
+      }
     });
+  }
+
+  void _cancelAppointment(String id) {
+    _updateStatus(id, AppointmentStatus.cancelled);
   }
 
   void _toggleBarber(String barberId) {
@@ -103,13 +140,41 @@ class _BaronHomeShellState extends State<BaronHomeShell> {
     });
   }
 
+  void _toggleService(String serviceId) {
+    setState(() {
+      final srv = _services.firstWhere((s) => s.id == serviceId);
+      srv.active = !srv.active;
+    });
+  }
+
+  void _updateServicePrice(String serviceId, int newPriceYer) {
+    setState(() {
+      final srv = _services.firstWhere((s) => s.id == serviceId);
+      srv.priceYer = newPriceYer;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          SalonContact.brandName,
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset(
+                'assets/logo.jpg',
+                width: 30,
+                height: 30,
+                fit: BoxFit.cover,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text(
+              SalonContact.brandName,
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
@@ -122,13 +187,17 @@ class _BaronHomeShellState extends State<BaronHomeShell> {
               barbers: _barbers,
               appointments: _appointments,
               onCreateAppointment: _createAppointment,
+              onCancelAppointment: _cancelAppointment,
             )
           : ManagementScreen(
               appointments: _appointments,
               barbers: _barbers,
               services: _services,
               onUpdateStatus: _updateStatus,
+              onAddWalkIn: _addWalkIn,
               onToggleBarber: _toggleBarber,
+              onToggleService: _toggleService,
+              onUpdateServicePrice: _updateServicePrice,
             ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
